@@ -1,0 +1,42 @@
+# .github/workflows/otazka-dne.yml
+name: Otazka dne
+on:
+  schedule:
+    - cron: "0 5 * * *" # 6:00 Czech time v zimě (uprav dle DST)
+  workflow_dispatch:
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send question of the day
+        env:
+          WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          QUESTIONS=(
+            "Navštěvujete někdy kino?"
+            "Nebo spíše trávíte čas u platforem jako Netflix apod.?"
+            "Jaká je vaše oblíbená kniha?"
+            "Preferujete ranní nebo večerní studium?"
+          )
+
+          IDX=$((RANDOM % ${#QUESTIONS[@]}))
+          QUESTION="${QUESTIONS[$IDX]}"
+
+          NAME_DAY=$(curl -s https://svatkyapi.cz/api/day | jq -r '.name // "Neznámý')
+
+          jq -n \
+            --arg q "$QUESTION" \
+            --arg s "$NAME_DAY" \
+            '{
+              content: "## **☀️ Krásné ráno vám přeji!**",
+              embeds: [{
+                author: {name:"HFS - Help for Students", icon_url:"https://cdn-icons-png.flaticon.com/512/3534/3534139.png"},
+                title: "Otázka dne",
+                description: $q,
+                color: 3447003,
+                footer: {text: ("🦊 Dnes má svátek " + $s), icon_url:"https://cdn-icons-png.flaticon.com/512/235/235359.png"}
+              }]
+            }' > payload.json
+
+          curl -H "Content-Type: application/json" -d @payload.json "$WEBHOOK_URL"
